@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adventsrätsel</title>
+<style>
+:root{--nacht:#14202b;--tafel:#1d2e3d;--papier:#f7f6f1;--tinte:#1a2430;--bernstein:#f0b24a;--frost:#9ec9e2;--rot:#c8473d;--gruen:#3f8f5f;--breite:min(96vw,640px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--nacht);color:var(--papier);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px 8px 48px}
+h1{font:600 clamp(1.7rem,6vw,2.4rem)/1.1 "Iowan Old Style","Palatino Linotype",Georgia,serif;margin:8px 0 4px;text-align:center}
+#stand{margin:0 0 14px;color:var(--frost);text-align:center}
+#tuerchen{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:var(--breite);margin-bottom:16px}
+#tuerchen button{width:2.3rem;height:2.3rem;border-radius:50%;border:2px solid #3a5163;background:transparent;color:#6f8799;font:inherit;font-size:.9rem;cursor:not-allowed}
+#tuerchen button.auf{border-color:var(--bernstein);color:var(--papier);cursor:pointer}
+#tuerchen button.heute{background:var(--bernstein);color:var(--tinte);font-weight:700}
+#tuerchen button:focus-visible,.knopf:focus-visible,li:focus-visible{outline:3px solid var(--frost);outline-offset:2px}
+#meldung{max-width:var(--breite);min-height:1.4em;margin-bottom:8px;text-align:center}
+#meldung.fehler{color:#ffb4ac}
+#gitter{width:var(--breite);display:grid;border:2px solid var(--tafel);background:#2a4a5c center/cover no-repeat;font-size:calc(var(--breite) / var(--n) * .52);touch-action:manipulation}
+.z{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center;border:1px solid rgba(20,32,43,.25);user-select:none}
+.z.zu{background:transparent}
+.z.leer{background:#050709}
+.z.auf{background:var(--papier);color:var(--tinte);font-weight:600;cursor:pointer;transition:background .15s}
+.z.auf.wort{background:#ffe6b0}
+.z.auf.jetzt{background:var(--bernstein)}
+.z.auf.falsch{color:var(--rot);background:#ffd9d4}
+.z .nr{position:absolute;top:1px;left:2px;font-size:.38em;font-weight:400;line-height:1}
+#leiste{display:flex;gap:8px;margin:14px 0}
+.knopf{background:var(--bernstein);color:var(--tinte);border:0;border-radius:8px;padding:.6rem 1.1rem;font:inherit;font-weight:600;cursor:pointer}
+#hinweise{width:var(--breite);display:grid;gap:18px}
+#hinweise summary{cursor:pointer;padding:6px 2px;font-weight:600;color:var(--frost)}
+#hinweise summary.offen{color:var(--bernstein)}
+#hinweise details{margin-bottom:6px}
+#hinweise h2{font:600 1.15rem "Iowan Old Style","Palatino Linotype",Georgia,serif;margin:0 0 6px;color:var(--frost)}
+#hinweise ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#hinweise li{display:flex;gap:10px;padding:8px 10px;border-radius:8px;background:var(--tafel);cursor:pointer}
+#hinweise li.aktiv{outline:2px solid var(--bernstein)}
+#hinweise li.ok{background:#1f4a35}
+#hinweise li b{min-width:1.6em;color:var(--bernstein)}
+#eingabe{position:fixed;opacity:0;pointer-events:none;left:-100px;top:0;width:10px;height:10px}
+@media(prefers-reduced-motion:reduce){.z.auf{transition:none}}
+</style>
+</head>
+<body>
+<h1>Adventsrätsel</h1>
+<p id="stand"></p>
+<nav id="tuerchen" aria-label="Türchen"></nav>
+<div id="meldung" role="status"></div>
+<div id="gitter" aria-label="Rätselraster"></div>
+<div id="leiste"><button class="knopf" id="pruefen">Eingaben prüfen</button></div>
+<section id="hinweise"></section>
+<input id="eingabe" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Buchstaben eingeben">
+
+<script>
+/* ===================== DEINE DATEN ===================== */
+const BILD  = "bild.jpg";            // Dein Bild, im selben Ordner wie diese Datei
+const START = new Date(2026, 11, 1); // 1. Dezember 2026 (Monat 11 = Dezember)
+
+/* Pro Wort eine Zeile:
+   nr   = Nummer im Raster
+   r, c = Zeile und Spalte des ersten Buchstabens (zählt ab 1)
+   d    = "H" waagerecht oder "V" senkrecht
+   a    = Lösung in Großbuchstaben (Umlaute als AE, OE, UE)
+   h    = dein Hinweis
+   tag  = Tag, an dem das Wort freigeschaltet wird (1 bis 24)      */
+const WOERTER = [
+  { nr: 1, r: 3, c: 2, d: "H", a: "ADVENT", h: "Beispiel: Zeit vor Weihnachten", tag: 1 },
+  { nr: 2, r: 2, c: 5, d: "V", a: "KERZE",  h: "Beispiel: Brennt auf dem Kranz", tag: 1 },
+  { nr: 3, r: 2, c: 7, d: "V", a: "STERN",  h: "Beispiel: Leuchtet am Himmel",   tag: 2 }
+];
+/* ===================== Ab hier nichts ändern ===================== */
+
+const $ = s => document.querySelector(s);
+const qTag = new URLSearchParams(location.search).get("tag");   // Testmodus: ?tag=5
+const heute = Math.floor((new Date() - START) / 864e5) + 1;
+const TAG = Math.max(0, Math.min(24, qTag !== null ? +qTag : heute));
+
+const felder = {}, konflikte = [];
+let zeilen = 0, spalten = 0;
+WOERTER.forEach((w, i) => {
+  w.id = i; w.a = w.a.toUpperCase(); w.keys = [];
+  for (let k = 0; k < w.a.length; k++) {
+    const r = w.r + (w.d === "V" ? k : 0), c = w.c + (w.d === "H" ? k : 0), key = r + "," + c;
+    const f = felder[key] || (felder[key] = { r, c, l: w.a[k], w: [] });
+    if (f.l !== w.a[k]) konflikte.push(`Zeile ${r}, Spalte ${c}: ${f.l} passt nicht zu ${w.a[k]} (${w.a})`);
+    f.w.push(i); w.keys.push(key);
+    zeilen = Math.max(zeilen, r); spalten = Math.max(spalten, c);
+  }
+});
+
+let antw = {};
+try { antw = JSON.parse(localStorage.getItem("adventsraetsel") || "{}"); } catch (e) {}
+let sel = { w: null, k: 0 }, falsch = new Set(), offeneTage = new Set([TAG]);
+
+const offen = w => w.tag <= TAG;
+const feldOffen = f => f.w.some(i => offen(WOERTER[i]));
+const nachbarn = (r, c) => [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
+const leerOffen = (r, c) => {
+  const ns = nachbarn(r, c).map(([a, b]) => felder[a + "," + b]).filter(Boolean);
+  return ns.length ? ns.every(feldOffen) : TAG >= 24;
+};
+const geloest = w => w.keys.every((key, i) => antw[key] === w.a[i]);
+const speichern = () => { try { localStorage.setItem("adventsraetsel", JSON.stringify(antw)); } catch (e) {} };
+
+function zeichne() {
+  const g = $("#gitter");
+  g.style.setProperty("--n", spalten);
+  g.style.gridTemplateColumns = `repeat(${spalten}, 1fr)`;
+  g.style.backgroundImage = `url("${BILD}")`;
+  g.innerHTML = "";
+  const aktWort = sel.w !== null ? WOERTER[sel.w] : null;
+  const aktKey = aktWort ? aktWort.keys[sel.k] : null;
+  for (let r = 1; r <= zeilen; r++) for (let c = 1; c <= spalten; c++) {
+    const key = r + "," + c, f = felder[key], d = document.createElement("div");
+    if (!f) d.className = leerOffen(r, c) ? "z leer" : "z zu";
+    else if (!feldOffen(f)) d.className = "z zu";
+    else {
+      d.className = "z auf";
+      if (aktWort && aktWort.keys.includes(key)) d.classList.add("wort");
+      if (key === aktKey) d.classList.add("jetzt");
+      if (falsch.has(key)) d.classList.add("falsch");
+      d.dataset.key = key;
+      d.textContent = antw[key] || "";
+      const start = WOERTER.find(w => offen(w) && w.keys[0] === key);
+      if (start) { const n = document.createElement("span"); n.className = "nr"; n.textContent = start.nr; d.prepend(n); }
+    }
+    g.append(d);
+  }
+  const sichtbar = WOERTER.filter(offen);
+  $("#stand").textContent = TAG === 0
+    ? "Es geht am 1. Dezember los."
+    : `Tag ${TAG} von 24, ${sichtbar.filter(geloest).length} von ${sichtbar.length} Wörtern gelöst`;
+  const box = $("#hinweise");
+  box.innerHTML = "";
+  for (let t = TAG; t >= 1; t--) {
+    const ws = sichtbar.filter(w => w.tag === t).sort((x, y) => x.nr - y.nr);
+    if (!ws.length) continue;
+    const ungel = ws.filter(w => !geloest(w)).length;
+    const det = document.createElement("details"), sum = document.createElement("summary"), ol = document.createElement("ol");
+    det.id = "tag" + t; det.open = offeneTage.has(t);
+    det.ontoggle = () => { if (det.open) offeneTage.add(t); else offeneTage.delete(t); };
+    sum.textContent = (t === TAG ? "Heute, Tag " : "Tag ") + t + (ungel ? `, noch ${ungel} offen` : ", alles gelöst");
+    if (ungel && t < TAG) sum.classList.add("offen");
+    det.append(sum, ol);
+    ws.forEach(w => {
+      const li = document.createElement("li");
+      li.tabIndex = 0;
+      if (geloest(w)) li.classList.add("ok");
+      if (sel.w === w.id) li.classList.add("aktiv");
+      li.innerHTML = "<b></b><span></span>";
+      li.firstChild.textContent = w.nr;
+      li.lastChild.textContent = `${w.h} (${w.a.length}), ${w.d === "H" ? "waagerecht" : "senkrecht"}`;
+      const waehle = () => { const leer = w.keys.findIndex(k => !antw[k]); sel = { w: w.id, k: leer < 0 ? 0 : leer }; zeichne(); $("#eingabe").focus(); };
+      li.onclick = waehle;
+      li.onkeydown = e => { if (e.key === "Enter") waehle(); };
+      ol.append(li);
+    });
+    box.append(det);
+  }
+}
+
+function tuerchen() {
+  const nav = $("#tuerchen");
+  for (let i = 1; i <= 24; i++) {
+    const b = document.createElement("button");
+    b.textContent = i;
+    b.disabled = i > TAG;
+    if (i <= TAG) b.classList.add("auf");
+    if (i === TAG) b.classList.add("heute");
+    b.title = i <= TAG ? "Hinweise von Tag " + i + " zeigen" : "Noch zu";
+    b.onclick = () => { offeneTage.add(i); zeichne(); const z = document.getElementById("tag" + i); if (z) z.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    nav.append(b);
+  }
+}
+
+$("#gitter").addEventListener("click", e => {
+  const z = e.target.closest(".z.auf"); if (!z) return;
+  const key = z.dataset.key, f = felder[key], ows = f.w.filter(i => offen(WOERTER[i]));
+  const aktuell = sel.w !== null && ows.includes(sel.w);
+  const gleich = aktuell && WOERTER[sel.w].keys[sel.k] === key;
+  let id = aktuell ? sel.w : ows[0];
+  if (gleich && ows.length > 1) id = ows.find(i => i !== sel.w);
+  sel = { w: id, k: WOERTER[id].keys.indexOf(key) };
+  zeichne(); $("#eingabe").focus();
+});
+
+function setze(l) {
+  if (sel.w === null) return;
+  const w = WOERTER[sel.w];
+  antw[w.keys[sel.k]] = l; falsch.delete(w.keys[sel.k]);
+  if (sel.k < w.keys.length - 1) sel.k++;
+  speichern(); zeichne();
+}
+function zurueck() {
+  if (sel.w === null) return;
+  const w = WOERTER[sel.w];
+  if (antw[w.keys[sel.k]]) delete antw[w.keys[sel.k]];
+  else if (sel.k > 0) { sel.k--; delete antw[w.keys[sel.k]]; }
+  speichern(); zeichne();
+}
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || sel.w === null) return;
+  if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); setze(e.key.toUpperCase()); }
+  else if (e.key === "Backspace") { e.preventDefault(); zurueck(); }
+  else if (e.key === "ArrowRight" && sel.k < WOERTER[sel.w].keys.length - 1) { sel.k++; zeichne(); }
+  else if (e.key === "ArrowLeft" && sel.k > 0) { sel.k--; zeichne(); }
+});
+/* Handy-Tastatur: Platzhalter "_" erkennt Löschen und Tippen */
+const eingabe = $("#eingabe");
+eingabe.value = "_";
+eingabe.addEventListener("input", () => {
+  const v = eingabe.value.replace("_", ""); eingabe.value = "_";
+  if (!v) zurueck(); else if (/[a-zA-Z]/.test(v.slice(-1))) setze(v.slice(-1).toUpperCase());
+});
+
+$("#pruefen").onclick = () => {
+  falsch = new Set();
+  WOERTER.filter(offen).forEach(w => w.keys.forEach((k, i) => { if (antw[k] && antw[k] !== w.a[i]) falsch.add(k); }));
+  const m = $("#meldung"); m.className = "";
+  m.textContent = falsch.size ? `${falsch.size} Buchstabe${falsch.size > 1 ? "n sind" : " ist"} noch falsch (rot markiert).` : "Bis hierhin stimmt alles.";
+  zeichne();
+};
+
+if (konflikte.length) { const m = $("#meldung"); m.className = "fehler"; m.textContent = "Daten prüfen: " + konflikte.join("; "); }
+tuerchen(); zeichne();
+</script>
+</body>
+</html>
