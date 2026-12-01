@@ -15,6 +15,7 @@ h1{font:600 clamp(1.7rem,6vw,2.4rem)/1.1 "Iowan Old Style","Palatino Linotype",G
 #tuerchen button.auf{border-color:var(--bernstein);color:var(--papier);cursor:pointer}
 #tuerchen button.heute{background:var(--bernstein);color:var(--tinte);font-weight:700}
 #tuerchen button:focus-visible,.knopf:focus-visible,li:focus-visible{outline:3px solid var(--frost);outline-offset:2px}
+.knopf:disabled{opacity:.5;cursor:not-allowed}
 #meldung{max-width:var(--breite);min-height:1.4em;margin-bottom:8px;text-align:center}
 #meldung.fehler{color:#ffb4ac}
 #gitter{width:var(--breite);display:grid;border:2px solid var(--tafel);background:#2a4a5c center/cover no-repeat;font-size:calc(var(--breite) / var(--n) * .52);touch-action:manipulation}
@@ -181,6 +182,8 @@ const leerOffen = (r, c) => {
 };
 const geloest = w => w.keys.every((key, i) => antw[key] === w.a[i]);
 const speichern = () => { try { localStorage.setItem("adventsraetsel", JSON.stringify(antw)); } catch (e) {} };
+
+if (TAG < 24) { const pb = $("#pruefen"); pb.disabled = true; pb.textContent = "Prüfen ab dem 24. Dezember"; }
 
 function zeichne() {
   const g = $("#gitter");
