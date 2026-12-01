@@ -180,7 +180,7 @@ const leerOffen = (r, c) => {
   const ns = nachbarn(r, c).map(([a, b]) => felder[a + "," + b]).filter(Boolean);
   return ns.length ? ns.every(feldOffen) : TAG >= 24;
 };
-const geloest = w => w.keys.every((key, i) => antw[key] === w.a[i]);
+const geloest = w => w.keys.every(key => antw[key]);
 const speichern = () => { try { localStorage.setItem("adventsraetsel", JSON.stringify(antw)); } catch (e) {} };
 
 if (TAG < 24) { const pb = $("#pruefen"); pb.disabled = true; pb.textContent = "Prüfen ab dem 24. Dezember"; }
